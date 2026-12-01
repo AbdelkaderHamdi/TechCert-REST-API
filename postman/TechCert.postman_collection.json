@@ -1,0 +1,1673 @@
+{
+  "info": {
+    "name": "TechCert API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run on a FRESH database. Set adminKey to the value of TECHCERT_ADMIN_API_KEY. 46 requests, all tests must pass."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/techcert-api/api"
+    },
+    {
+      "key": "adminKey",
+      "value": "dev-admin-key-12345"
+    },
+    {
+      "key": "attempt1",
+      "value": ""
+    },
+    {
+      "key": "attempt2",
+      "value": ""
+    },
+    {
+      "key": "attempt3",
+      "value": ""
+    },
+    {
+      "key": "version1",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "02 List exams",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('2 exams', () => pm.expect(pm.response.json().length).to.eql(2));",
+              "pm.test('no answer key', () => pm.expect(pm.response.text()).to.not.match(/\"(isCorrect|correct)\"/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/exams",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "exams"
+          ]
+        }
+      }
+    },
+    {
+      "name": "03 Get exam 1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('values', () => { const j = pm.response.json(); pm.expect(j.name).to.eql('Java Fundamentals'); pm.expect(j.durationMinutes).to.eql(30); pm.expect(j.passingScore).to.eql(80); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/exams/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "exams",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "04 Get exam 999 (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/exams/999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "exams",
+            "999"
+          ]
+        }
+      }
+    },
+    {
+      "name": "05 Start attempt (candidate 1, exam 1)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.collectionVariables.set('version1', j.examVersionId);",
+              "pm.collectionVariables.set('attempt1', j.id);",
+              "pm.test('in progress, about 30 min', () => { pm.expect(j.status).to.eql('IN_PROGRESS'); pm.expect(j.remainingSeconds).to.be.above(1700); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"candidateId\":1,\"examId\":1}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "06 Same exam again (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"candidateId\":1,\"examId\":1}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "07 Other exam while active (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"candidateId\":1,\"examId\":2}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "08 Get question 1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('shape', () => { pm.expect(j.totalQuestions).to.eql(5); pm.expect(j.options.length).to.eql(4); pm.expect(j.selectedOptionId).to.eql(null); });",
+              "pm.test('no answer key', () => pm.expect(pm.response.text()).to.not.match(/\"(isCorrect|correct)\"/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/questions/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "questions",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "09 Option of another question (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":5}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/questions/1/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "questions",
+            "1",
+            "answer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "10 Answer Q1 = option 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":2}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/questions/1/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "questions",
+            "1",
+            "answer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "11 Change Q1 = option 1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":1}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/questions/1/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "questions",
+            "1",
+            "answer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "12 Answer Q2 = option 6",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":6}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/questions/2/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "questions",
+            "2",
+            "answer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "13 Answer Q3 = option 11",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":11}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/questions/3/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "questions",
+            "3",
+            "answer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "14 Q1 shows saved answer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('selected is 1', () => pm.expect(pm.response.json().selectedOptionId).to.eql(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/questions/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "questions",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "15 Result too early (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/result",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "result"
+          ]
+        }
+      }
+    },
+    {
+      "name": "16 Submit without confirm (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/submit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "submit"
+          ]
+        }
+      }
+    },
+    {
+      "name": "17 Submit with confirm",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('score', () => { pm.expect(j.scorePercent).to.eql(44.44); pm.expect(j.result).to.eql('FAIL'); pm.expect(j.correctCount).to.eql(3); pm.expect(j.wrongCount).to.eql(0); pm.expect(j.unansweredCount).to.eql(2); pm.expect(j.submissionType).to.eql('MANUAL'); });",
+              "pm.test('no answer key', () => pm.expect(pm.response.text()).to.not.match(/\"(isCorrect|correct)\"/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"confirm\":true}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/submit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "submit"
+          ]
+        }
+      }
+    },
+    {
+      "name": "18 Submit again (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"confirm\":true}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/submit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "submit"
+          ]
+        }
+      }
+    },
+    {
+      "name": "19 Answer after submit (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":16}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/questions/4/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "questions",
+            "4",
+            "answer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "20 Get result",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('same score', () => pm.expect(pm.response.json().scorePercent).to.eql(44.44));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/result",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "result"
+          ]
+        }
+      }
+    },
+    {
+      "name": "21 Admin without key (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/admin/exams/1/versions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "exams",
+            "1",
+            "versions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "22 Admin wrong key (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "wrong-key"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/exams/1/versions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "exams",
+            "1",
+            "versions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "23 Admin list versions",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('1 version', () => pm.expect(pm.response.json().length).to.eql(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{adminKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/admin/exams/1/versions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "exams",
+            "1",
+            "versions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "24 Admin update, no change (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{adminKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/exams/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "exams",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "25 Admin update, invalid score (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{adminKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"passingScore\":150}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/exams/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "exams",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "26 Admin creates version 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test('version 2', () => { pm.expect(j.versionNumber).to.eql(2); pm.expect(j.passingScore).to.eql(50); pm.expect(j.questionCount).to.eql(5); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{adminKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Java Fundamentals v2\",\"passingScore\":50}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/admin/exams/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "exams",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "27 Candidate sees version 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('v2 data', () => { const j = pm.response.json(); pm.expect(j.name).to.eql('Java Fundamentals v2'); pm.expect(j.passingScore).to.eql(50); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/exams/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "exams",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "28 Start attempt (candidate 2, exam 1)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.collectionVariables.set('attempt2', j.id);",
+              "pm.test('uses the newer version', () => pm.expect(j.examVersionId).to.be.above(Number(pm.collectionVariables.get('version1'))));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"candidateId\":2,\"examId\":1}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "29 Attempt 2: Q1 = 41",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":41}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt2}}/questions/1/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt2}}",
+            "questions",
+            "1",
+            "answer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "30 Attempt 2: Q2 = 46",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":46}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt2}}/questions/2/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt2}}",
+            "questions",
+            "2",
+            "answer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "31 Attempt 2: Q3 = 51",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":51}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt2}}/questions/3/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt2}}",
+            "questions",
+            "3",
+            "answer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "32 Attempt 2: Q4 = 56",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":56}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt2}}/questions/4/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt2}}",
+            "questions",
+            "4",
+            "answer"
+          ]
+        }
+      }
+    },
+    {
+      "name": "33 Submit attempt 2 (PASS with 50%)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('pass', () => { pm.expect(j.scorePercent).to.eql(66.67); pm.expect(j.result).to.eql('PASS'); pm.expect(j.unansweredCount).to.eql(1); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"confirm\":true}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt2}}/submit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt2}}",
+            "submit"
+          ]
+        }
+      }
+    },
+    {
+      "name": "34 Attempt 1 still on version 1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('still on the original version', () => { const j = pm.response.json(); pm.expect(j.examVersionId).to.eql(Number(pm.collectionVariables.get('version1'))); pm.expect(j.status).to.eql('SUBMITTED'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "35 Unknown attempt (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/9999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "9999"
+          ]
+        }
+      }
+    },
+    {
+      "name": "36 Bad JSON (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "not json"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/attempts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts"
+          ]
+        }
+      }
+    },
+    {
+      "name": "37 Candidate 1 starts exam 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('attempt3', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/attempts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"candidateId\":1,\"examId\":2}"
+        }
+      }
+    },
+    {
+      "name": "38 Position outside int range (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "pm.test('JSON error body', () => { const j = pm.response.json(); pm.expect(j.status).to.eql(400); pm.expect(j.message).to.be.a('string'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt3}}/questions/4294967297",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt3}}",
+            "questions",
+            "4294967297"
+          ]
+        }
+      }
+    },
+    {
+      "name": "39 optionId as string (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt3}}/questions/1/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt3}}",
+            "questions",
+            "1",
+            "answer"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":\"21\"}"
+        }
+      }
+    },
+    {
+      "name": "40 optionId as decimal (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt3}}/questions/1/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt3}}",
+            "questions",
+            "1",
+            "answer"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":21.5}"
+        }
+      }
+    },
+    {
+      "name": "41 Unknown JSON field (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt3}}/questions/1/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt3}}",
+            "questions",
+            "1",
+            "answer"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":21,\"foo\":1}"
+        }
+      }
+    },
+    {
+      "name": "42 Valid answer still works",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt3}}/questions/1/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt3}}",
+            "questions",
+            "1",
+            "answer"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionId\":21}"
+        }
+      }
+    },
+    {
+      "name": "43 Wrong HTTP method gives JSON 405",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('405', () => pm.response.to.have.status(405));",
+              "pm.test('JSON error body', () => { const j = pm.response.json(); pm.expect(j.status).to.eql(405); pm.expect(j.message).to.be.a('string'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/exams/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "exams",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "44 Unknown sub-path gives JSON 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));",
+              "pm.test('JSON error body', () => { const j = pm.response.json(); pm.expect(j.status).to.eql(404); pm.expect(j.message).to.be.a('string'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/exams/1/foo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "exams",
+            "1",
+            "foo"
+          ]
+        }
+      }
+    },
+    {
+      "name": "45 Unknown URL gives JSON 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));",
+              "pm.test('JSON error body', () => { const j = pm.response.json(); pm.expect(j.status).to.eql(404); pm.expect(j.message).to.be.a('string'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/nothing-here",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "nothing-here"
+          ]
+        }
+      }
+    },
+    {
+      "name": "46 Results are never cached",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/attempts/{{attempt1}}/result",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "attempts",
+            "{{attempt1}}",
+            "result"
+          ]
+        }
+      }
+    }
+  ]
+}
