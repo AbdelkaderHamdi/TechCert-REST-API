@@ -6,3 +6,8 @@ target/
 .vscode/
 *.iml
 .github/modernize/
+frontend/node_modules/
+frontend/dist/
+.pytest_cache/
+__pycache__/
+*.pyc
