@@ -1,0 +1,286 @@
+{
+  "info": {
+    "_postman_id": "a7c4b8e2-3f1d-4d6e-9b2a-1c8e5f9d4a01",
+    "name": "TechCert Certification Exam API",
+    "description": "Importable Postman collection for TechCert Java Servlet API (Candidate & Admin workflows). Run requests in folder order 1 -> 4.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/techcert-api/api" },
+    { "key": "candidateId", "value": "2" },
+    { "key": "examId", "value": "2" },
+    { "key": "attemptId", "value": "3" },
+    { "key": "position", "value": "1" },
+    { "key": "optionId", "value": "21" },
+    { "key": "adminApiKey", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health",
+      "item": [
+        {
+          "name": "Health Check (/health)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json;charset=UTF-8" }],
+              "body": "{\"message\":\"TechCert API is running\"}"
+            }
+          ]
+        },
+        {
+          "name": "Hello Alias (/hello)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hello",
+              "host": ["{{baseUrl}}"],
+              "path": ["hello"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Exams",
+      "item": [
+        {
+          "name": "List Exams",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/exams",
+              "host": ["{{baseUrl}}"],
+              "path": ["exams"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json;charset=UTF-8" }],
+              "body": "[\n  {\"id\":1,\"name\":\"Java Fundamentals\",\"specialty\":\"Java\",\"durationMinutes\":30,\"passingScore\":80},\n  {\"id\":2,\"name\":\"SQL Fundamentals\",\"specialty\":\"Databases\",\"durationMinutes\":30,\"passingScore\":80}\n]"
+            }
+          ]
+        },
+        {
+          "name": "Get Exam Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/exams/{{examId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["exams", "{{examId}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Candidate Attempt Flow",
+      "item": [
+        {
+          "name": "3.1 Start Attempt",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set('attemptId', String(data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"candidateId\": {{candidateId}},\n  \"examId\": {{examId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/attempts",
+              "host": ["{{baseUrl}}"],
+              "path": ["attempts"]
+            }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "header": [{ "key": "Content-Type", "value": "application/json;charset=UTF-8" }],
+              "body": "{\n  \"id\": 3,\n  \"candidateId\": 2,\n  \"examId\": 2,\n  \"examVersionId\": 2,\n  \"status\": \"IN_PROGRESS\",\n  \"startedAt\": \"2026-12-03T15:31:44.346Z\",\n  \"expiresAt\": \"2026-12-03T16:01:44.346Z\",\n  \"remainingSeconds\": 1799,\n  \"serverTime\": \"2026-12-03T15:31:44.350924100Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "3.2 Get Attempt State",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/attempts/{{attemptId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["attempts", "{{attemptId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3.3 Get Question by Position",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const q = pm.response.json();",
+                  "  if (q.options && q.options.length > 0) {",
+                  "    pm.environment.set('optionId', String(q.options[0].id));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/attempts/{{attemptId}}/questions/{{position}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["attempts", "{{attemptId}}", "questions", "{{position}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3.4 Save or Update Answer",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"optionId\": {{optionId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/attempts/{{attemptId}}/questions/{{position}}/answer",
+              "host": ["{{baseUrl}}"],
+              "path": ["attempts", "{{attemptId}}", "questions", "{{position}}", "answer"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json;charset=UTF-8" }],
+              "body": "{\n  \"position\": 1,\n  \"questionId\": 6,\n  \"optionId\": 21,\n  \"remainingSeconds\": 1799\n}"
+            }
+          ]
+        },
+        {
+          "name": "3.5 Submit Attempt",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/attempts/{{attemptId}}/submit",
+              "host": ["{{baseUrl}}"],
+              "path": ["attempts", "{{attemptId}}", "submit"]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json;charset=UTF-8" }],
+              "body": "{\n  \"attemptId\": 3,\n  \"examId\": 2,\n  \"status\": \"SUBMITTED\",\n  \"submissionType\": \"MANUAL\",\n  \"submittedAt\": \"2026-12-03T15:31:44.938Z\",\n  \"scorePercent\": 88.89,\n  \"result\": \"PASS\",\n  \"earnedPoints\": 8,\n  \"totalPoints\": 9,\n  \"correctCount\": 4,\n  \"wrongCount\": 1,\n  \"unansweredCount\": 0,\n  \"feedback\": \"Congratulations, you passed the exam.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "3.6 Get Attempt Result",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/attempts/{{attemptId}}/result",
+              "host": ["{{baseUrl}}"],
+              "path": ["attempts", "{{attemptId}}", "result"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Admin (Requires X-API-Key)",
+      "item": [
+        {
+          "name": "4.1 List Exam Versions",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-API-Key", "value": "{{adminApiKey}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/exams/{{examId}}/versions",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "exams", "{{examId}}", "versions"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4.2 Update Exam (Create New Version)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-API-Key", "value": "{{adminApiKey}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"SQL Fundamentals v2\",\n  \"specialty\": \"Databases\",\n  \"durationMinutes\": 45,\n  \"passingScore\": 75\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/exams/{{examId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "exams", "{{examId}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

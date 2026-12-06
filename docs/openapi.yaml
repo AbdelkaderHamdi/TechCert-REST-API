@@ -1,0 +1,724 @@
+openapi: 3.0.3
+info:
+  title: TechCert Certification Exam API
+  version: 1.0.0
+  description: >
+    REST API for the TechCert certification exam platform (Java 17 Servlets + SQLite).
+    Candidate endpoints are unauthenticated in the MVP; admin endpoints require the X-API-Key header.
+servers:
+  - url: http://localhost:8080/techcert-api/api
+    description: Local Tomcat 10.1 deployment
+
+tags:
+  - name: Health
+    description: Service health checks
+  - name: Exams
+    description: Public exam catalog and metadata (latest version)
+  - name: Attempts
+    description: Candidate exam attempt lifecycle, questions, answers, submission, and results
+  - name: Admin
+    description: Protected exam versioning endpoints (requires X-API-Key)
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      operationId: getHealth
+      responses:
+        '200':
+          description: API is running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                message: TechCert API is running
+
+  /hello:
+    get:
+      tags: [Health]
+      summary: Health check alias
+      operationId: getHello
+      responses:
+        '200':
+          description: API is running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                message: TechCert API is running
+
+  /exams:
+    get:
+      tags: [Exams]
+      summary: List all exams (latest version)
+      operationId: listExams
+      responses:
+        '200':
+          description: Latest version of every exam, ordered by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExamSummaryDto'
+              example:
+                - id: 1
+                  name: Java Fundamentals
+                  specialty: Java
+                  durationMinutes: 30
+                  passingScore: 80
+                - id: 2
+                  name: SQL Fundamentals
+                  specialty: Databases
+                  durationMinutes: 30
+                  passingScore: 80
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /exams/{id}:
+    get:
+      tags: [Exams]
+      summary: Get exam details (latest version)
+      operationId: getExam
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Exam summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamSummaryDto'
+              example:
+                id: 1
+                name: Java Fundamentals
+                specialty: Java
+                durationMinutes: 30
+                passingScore: 80
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /attempts:
+    post:
+      tags: [Attempts]
+      summary: Start an exam attempt
+      operationId: startAttempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartAttemptRequest'
+            example:
+              candidateId: 2
+              examId: 2
+      responses:
+        '201':
+          description: Attempt started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptDto'
+              example:
+                id: 3
+                candidateId: 2
+                examId: 2
+                examVersionId: 2
+                status: IN_PROGRESS
+                startedAt: '2026-12-03T15:31:44.346Z'
+                expiresAt: '2026-12-03T16:01:44.346Z'
+                remainingSeconds: 1799
+                serverTime: '2026-12-03T15:31:44.350924100Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /attempts/{id}:
+    get:
+      tags: [Attempts]
+      summary: Retrieve attempt state (triggers lazy expiration)
+      operationId: getAttempt
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+      responses:
+        '200':
+          description: Current attempt state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /attempts/{id}/questions/{position}:
+    get:
+      tags: [Attempts]
+      summary: Retrieve question by 1-based position
+      operationId: getQuestion
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+        - $ref: '#/components/parameters/QuestionPosition'
+      responses:
+        '200':
+          description: Question and answer options (answer key omitted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionDto'
+              example:
+                attemptId: 3
+                position: 1
+                totalQuestions: 5
+                questionId: 6
+                text: Which clause filters rows before grouping?
+                points: 1
+                options:
+                  - id: 21
+                    position: 1
+                    text: WHERE
+                  - id: 22
+                    position: 2
+                    text: HAVING
+                  - id: 23
+                    position: 3
+                    text: ORDER BY
+                  - id: 24
+                    position: 4
+                    text: LIMIT
+                selectedOptionId: null
+                remainingSeconds: 1799
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /attempts/{id}/questions/{position}/answer:
+    put:
+      tags: [Attempts]
+      summary: Save or update answer for a question
+      operationId: saveAnswer
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+        - $ref: '#/components/parameters/QuestionPosition'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveAnswerRequest'
+            example:
+              optionId: 21
+      responses:
+        '200':
+          description: Answer saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerSavedDto'
+              example:
+                position: 1
+                questionId: 6
+                optionId: 21
+                remainingSeconds: 1799
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /attempts/{id}/submit:
+    post:
+      tags: [Attempts]
+      summary: Submit attempt for grading
+      operationId: submitAttempt
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitRequest'
+            example:
+              confirm: true
+      responses:
+        '200':
+          description: Attempt submitted and graded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultDto'
+              example:
+                attemptId: 3
+                examId: 2
+                status: SUBMITTED
+                submissionType: MANUAL
+                submittedAt: '2026-12-03T15:31:44.938Z'
+                scorePercent: 88.89
+                result: PASS
+                earnedPoints: 8
+                totalPoints: 9
+                correctCount: 4
+                wrongCount: 1
+                unansweredCount: 0
+                feedback: Congratulations, you passed the exam.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /attempts/{id}/result:
+    get:
+      tags: [Attempts]
+      summary: Retrieve graded result (triggers lazy expiration)
+      operationId: getResult
+      parameters:
+        - $ref: '#/components/parameters/AttemptId'
+      responses:
+        '200':
+          description: Graded attempt result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/exams/{id}:
+    put:
+      tags: [Admin]
+      summary: Update exam metadata by creating a new version
+      operationId: adminUpdateExam
+      security:
+        - AdminApiKey: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExamRequest'
+            example:
+              name: Java Fundamentals v2
+              durationMinutes: 45
+      responses:
+        '201':
+          description: New exam version created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamVersionDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/exams/{id}/versions:
+    get:
+      tags: [Admin]
+      summary: List all versions of an exam
+      operationId: adminListExamVersions
+      security:
+        - AdminApiKey: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: List of exam versions ordered oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExamVersionDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    AdminApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Must match TECHCERT_ADMIN_API_KEY environment variable.
+
+  parameters:
+    AttemptId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+      example: 3
+    QuestionPosition:
+      name: position
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+      example: 1
+
+  responses:
+    BadRequest:
+      description: Validation or JSON parsing error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: 400
+            message: Invalid JSON body
+    Unauthorized:
+      description: Missing or invalid X-API-Key
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: 401
+            message: Missing or invalid API key
+    NotFound:
+      description: Requested resource or path not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: 404
+            message: 'Attempt not found: 999'
+    Conflict:
+      description: Business rule or state conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: 409
+            message: Attempt is already submitted
+    InternalError:
+      description: Unexpected server or database error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: 500
+            message: Internal server error
+
+  schemas:
+    HealthResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    ErrorResponse:
+      type: object
+      required: [status, message]
+      properties:
+        status:
+          type: integer
+          format: int32
+        message:
+          type: string
+    ExamSummaryDto:
+      type: object
+      required: [id, name, specialty, durationMinutes, passingScore]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        specialty:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        passingScore:
+          type: integer
+          format: int32
+    StartAttemptRequest:
+      type: object
+      additionalProperties: false
+      required: [candidateId, examId]
+      properties:
+        candidateId:
+          type: integer
+          format: int64
+          minimum: 1
+        examId:
+          type: integer
+          format: int64
+          minimum: 1
+    AttemptDto:
+      type: object
+      required: [id, candidateId, examId, examVersionId, status, startedAt, expiresAt, remainingSeconds, serverTime]
+      properties:
+        id:
+          type: integer
+          format: int64
+        candidateId:
+          type: integer
+          format: int64
+        examId:
+          type: integer
+          format: int64
+        examVersionId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [IN_PROGRESS, SUBMITTED]
+        startedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        remainingSeconds:
+          type: integer
+          format: int64
+        serverTime:
+          type: string
+          format: date-time
+    OptionDto:
+      type: object
+      required: [id, position, text]
+      properties:
+        id:
+          type: integer
+          format: int64
+        position:
+          type: integer
+          format: int32
+        text:
+          type: string
+    QuestionDto:
+      type: object
+      required: [attemptId, position, totalQuestions, questionId, text, points, options, remainingSeconds]
+      properties:
+        attemptId:
+          type: integer
+          format: int64
+        position:
+          type: integer
+          format: int32
+        totalQuestions:
+          type: integer
+          format: int32
+        questionId:
+          type: integer
+          format: int64
+        text:
+          type: string
+        points:
+          type: integer
+          format: int32
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/OptionDto'
+        selectedOptionId:
+          type: integer
+          format: int64
+          nullable: true
+        remainingSeconds:
+          type: integer
+          format: int64
+    SaveAnswerRequest:
+      type: object
+      additionalProperties: false
+      required: [optionId]
+      properties:
+        optionId:
+          type: integer
+          format: int64
+          minimum: 1
+    AnswerSavedDto:
+      type: object
+      required: [position, questionId, optionId, remainingSeconds]
+      properties:
+        position:
+          type: integer
+          format: int32
+        questionId:
+          type: integer
+          format: int64
+        optionId:
+          type: integer
+          format: int64
+        remainingSeconds:
+          type: integer
+          format: int64
+    SubmitRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        confirm:
+          type: boolean
+          nullable: true
+    ResultDto:
+      type: object
+      required: [attemptId, examId, status, submissionType, submittedAt, scorePercent, result, earnedPoints, totalPoints, correctCount, wrongCount, unansweredCount, feedback]
+      properties:
+        attemptId:
+          type: integer
+          format: int64
+        examId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [IN_PROGRESS, SUBMITTED]
+        submissionType:
+          type: string
+          enum: [MANUAL, AUTO]
+        submittedAt:
+          type: string
+          format: date-time
+        scorePercent:
+          type: number
+          format: double
+        result:
+          type: string
+          enum: [PASS, FAIL]
+        earnedPoints:
+          type: integer
+          format: int32
+        totalPoints:
+          type: integer
+          format: int32
+        correctCount:
+          type: integer
+          format: int32
+        wrongCount:
+          type: integer
+          format: int32
+        unansweredCount:
+          type: integer
+          format: int32
+        feedback:
+          type: string
+    UpdateExamRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          nullable: true
+        specialty:
+          type: string
+          minLength: 1
+          maxLength: 200
+          nullable: true
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 600
+          nullable: true
+        passingScore:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+          nullable: true
+    ExamVersionDto:
+      type: object
+      required: [examId, versionId, versionNumber, name, specialty, durationMinutes, passingScore, questionCount, createdAt]
+      properties:
+        examId:
+          type: integer
+          format: int64
+        versionId:
+          type: integer
+          format: int64
+        versionNumber:
+          type: integer
+          format: int32
+        name:
+          type: string
+        specialty:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        passingScore:
+          type: integer
+          format: int32
+        questionCount:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
