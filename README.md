@@ -153,7 +153,3 @@ The following features are intentionally excluded from the MVP:
 ## Testing
 
 API endpoints can be tested using **Postman** against the locally running Apache Tomcat 10.1 instance.
-
-## License
-
-`[Add License, e.g., MIT License]`
